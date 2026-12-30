@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -273,9 +274,36 @@ public class Store(string dir)
         Converters = { new JsonStringEnumConverter() },
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
-    public string Dir => dir;
     string DbPath => Path.Combine(dir, "library.json");
-    string PrefsPath => Path.Combine(dir, "settings.json");
+    string PrefsPath => Path.Combine(PrivateDir, "settings.json");
+
+    /// <summary>
+    /// Settings and the OpenRouter key. When installed as a Windows package this is the package's own storage, which
+    /// Windows deletes on uninstall. The library stays in Documents. Otherwise everything is in one folder.
+    /// </summary>
+    public string PrivateDir { get; } = PackageDir(dir) ?? dir;
+
+    static string? PackageDir(string dir)
+    {
+        int length = 0;
+        if (GetCurrentPackageFamilyName(ref length, null) != 122) return null; // 122: there is a name, and it needs a buffer
+        var name = new char[length];
+        if (GetCurrentPackageFamilyName(ref length, name) != 0) return null;
+        var mine = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Packages", new string(name, 0, length - 1), "LocalState");
+        try
+        {
+            Directory.CreateDirectory(mine);
+            foreach (var file in new[] { "settings.json", "openrouter-key.bin" }) // left by a copy that wasn't installed
+            {
+                var (from, to) = (Path.Combine(dir, file), Path.Combine(mine, file));
+                if (File.Exists(from) && !File.Exists(to)) File.Move(from, to);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return mine;
+    }
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    static extern int GetCurrentPackageFamilyName(ref int length, [Out] char[]? name);
 
     public static string ToJson(Db db) => JsonSerializer.Serialize(db, Json);
     public static Db FromJson(string json)

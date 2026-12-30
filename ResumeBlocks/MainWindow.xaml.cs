@@ -370,7 +370,7 @@ public partial class MainWindow : Window
     void Import(string[] files)
     {
         Commit();
-        var w = new ImportWindow(_db, _prefs, _store.Dir, files) { Owner = this };
+        var w = new ImportWindow(_db, _prefs, _store.PrivateDir, files) { Owner = this };
         if (w.ShowDialog() != true) return;
         _db.Link();
         ShowLeft(ListPane);

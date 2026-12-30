@@ -1,4 +1,5 @@
 App/
+dist/
 bin/
 obj/
 .vs/
