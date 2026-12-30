@@ -1,0 +1,139 @@
+<Window x:Class="ResumeBlocks.ImportWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Import resumes" Width="680" Height="640" MinWidth="520" MinHeight="420"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" AllowDrop="True"
+        Drop="OnDrop" DragOver="OnDragOver" Closing="OnClosing">
+    <Grid Margin="24,16,24,20">
+        <!-- Step 1: choose files -->
+        <DockPanel x:Name="ChoosePane">
+            <StackPanel DockPanel.Dock="Bottom">
+                <TextBlock Text="Model" Style="{StaticResource Label}" Margin="0,16,0,6" />
+                <ComboBox x:Name="ModelBox" IsEditable="True" MaxDropDownHeight="300" TextSearch.TextPath="Id" TextBoxBase.TextChanged="OnInput"
+                          AutomationProperties.Name="Model">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding Id}" />
+                                <TextBlock Text="{Binding Price}" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="10,0,0,0" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <TextBlock x:Name="ModelHint" Style="{StaticResource Hint}" Margin="0,6,0,0" Text="Open the list to choose, or type a name such as google/. Prices are per million tokens; a resume uses a few thousand." />
+                <StackPanel x:Name="KeyPane" Margin="0,8,0,0">
+                    <TextBlock Text="OpenRouter key" Style="{StaticResource Label}" />
+                    <PasswordBox x:Name="KeyBox" AutomationProperties.Name="OpenRouter key" PasswordChanged="OnInput" />
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0">
+                        Create one at <Hyperlink NavigateUri="https://openrouter.ai/keys" RequestNavigate="OnLink">openrouter.ai/keys</Hyperlink>. It's encrypted for your Windows account and kept on this PC.
+                    </TextBlock>
+                </StackPanel>
+                <TextBlock x:Name="SavedKey" Style="{StaticResource Hint}" Margin="0,12,0,0">
+                    Using your saved OpenRouter key. <Hyperlink Click="OnForgetKey">Remove it</Hyperlink>
+                </TextBlock>
+                <TextBlock x:Name="Problem" TextWrapping="Wrap" Margin="0,14,0,0" Visibility="Collapsed"
+                           Foreground="{DynamicResource SystemFillColorCriticalBrush}" AutomationProperties.LiveSetting="Assertive" />
+                <DockPanel Margin="0,18,0,0">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Content="Cancel" IsCancel="True" Margin="0,0,8,0" />
+                        <Button x:Name="StartButton" Content="Break down resumes" Style="{StaticResource Primary}" Click="OnStart" />
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,16,0"
+                               Text="The text of your resumes, including contact details, goes to OpenRouter and the company running the model." />
+                </DockPanel>
+            </StackPanel>
+            <Border CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                <DockPanel Margin="16">
+                    <DockPanel DockPanel.Dock="Top">
+                        <Button Content="Choose files" DockPanel.Dock="Right" Click="OnChoose" />
+                        <StackPanel>
+                            <TextBlock Text="Drop your old resumes here" FontSize="16" FontWeight="SemiBold" />
+                            <TextBlock Text="PDFs only. Add several versions together and repeats are merged."
+                                       Style="{StaticResource Hint}" Margin="0,2,12,0" />
+                        </StackPanel>
+                    </DockPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,14,0,0">
+                        <ItemsControl x:Name="FileList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,2">
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xE711;" Click="OnRemoveFile"
+                                                ToolTip="Remove file" AutomationProperties.Name="Remove file" />
+                                        <TextBlock Text="{Binding Name}" ToolTip="{Binding FullName}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </DockPanel>
+
+        <!-- Step 2: working -->
+        <StackPanel x:Name="WorkPane" VerticalAlignment="Center" Width="360" Visibility="Collapsed">
+            <TextBlock Text="Breaking down your resumes" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
+            <TextBlock Text="Nothing goes into your library until you've checked it." Style="{StaticResource Hint}" HorizontalAlignment="Center" Margin="0,4,0,18" />
+            <ProgressBar IsIndeterminate="True" />
+            <Button Content="Stop" HorizontalAlignment="Center" Margin="0,18,0,0" Click="OnStop" />
+        </StackPanel>
+
+        <!-- Step 3: review -->
+        <DockPanel x:Name="ReviewPane" Visibility="Collapsed">
+            <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                <TextBlock Text="Check what was found" FontSize="16" FontWeight="SemiBold" />
+                <TextBlock x:Name="ReviewHint" Text="Fix anything that's off and untick what you don't want." Style="{StaticResource Hint}" Margin="0,2,0,0" />
+            </StackPanel>
+            <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+                <CheckBox x:Name="UseContact" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="Discard" IsCancel="True" Margin="0,0,8,0" />
+                    <Button x:Name="AddButton" Content="Add to library" Style="{StaticResource Primary}" Click="OnAdd" />
+                </StackPanel>
+            </DockPanel>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,14,0">
+                <ItemsControl x:Name="ReviewList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,0,0,18">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="32" />
+                                    <ColumnDefinition />
+                                </Grid.ColumnDefinitions>
+                                <CheckBox IsChecked="{Binding On}" MinWidth="0" VerticalAlignment="Top" Margin="0,2,0,0" AutomationProperties.Name="{Binding Title}" />
+                                <StackPanel Grid.Column="1" IsEnabled="{Binding On}">
+                                    <DockPanel>
+                                        <TextBlock Text="{Binding KindName}" DockPanel.Dock="Right" Style="{StaticResource Hint}" Margin="10,8,0,0" />
+                                        <TextBox Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" Tag="Title" Style="{StaticResource Quiet}" FontWeight="SemiBold" />
+                                    </DockPanel>
+                                    <Grid Visibility="{Binding HasDetails, Converter={StaticResource Show}}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox Text="{Binding Org}" Tag="Organization" Style="{StaticResource Quiet}" />
+                                        <TextBox Text="{Binding Place}" Tag="Location" Style="{StaticResource Quiet}" Grid.Column="1" />
+                                        <TextBox Text="{Binding Dates}" Tag="Dates" Style="{StaticResource Quiet}" Grid.Column="2" />
+                                    </Grid>
+                                    <TextBlock Text="{Binding Note}" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" FontSize="12" Margin="8,4,0,2"
+                                               Visibility="{Binding Note, Converter={StaticResource Show}}" />
+                                    <ItemsControl ItemsSource="{Binding Lines}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <DockPanel>
+                                                    <CheckBox IsChecked="{Binding On}" MinWidth="0" VerticalAlignment="Top" Margin="8,2,4,0" AutomationProperties.Name="Include line" />
+                                                    <TextBox Text="{Binding Text}" TextWrapping="Wrap" Style="{StaticResource Quiet}" />
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </DockPanel>
+    </Grid>
+</Window>

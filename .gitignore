@@ -1,0 +1,9 @@
+App/
+bin/
+obj/
+.vs/
+*.user
+# Personal data, in case a library is ever kept here
+library*.json
+settings.json
+openrouter-key.bin
