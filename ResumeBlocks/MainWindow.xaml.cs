@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
@@ -146,19 +147,41 @@ public partial class MainWindow : Window
         if (from.Count == 0) return;
         var (json, id) = from.Pop();
         to.Push((_saved, _resume.Id));
+        Replace(json, id);
+        Say(message);
+    }
+
+    /// <summary>Switch to another state of the library and save it, staying in the same place on screen.</summary>
+    void Replace(string json, string resumeId)
+    {
         _saved = json;
         var editing = (ItemPane.IsVisible ? ItemPane.DataContext as Item : null)?.Id;
         double scroll = BlockScroll.VerticalOffset;
-        Open(Store.FromJson(json), id);
+        Open(Store.FromJson(json), resumeId);
         if (editing != null)
         {
             if (_db.Items.FirstOrDefault(i => i.Id == editing) is { } item) ItemPane.DataContext = item;
             else ShowLeft(ListPane);
         }
+        if (Palette.IsVisible) FillPalette();
         Dispatcher.BeginInvoke(() => BlockScroll.ScrollToVerticalOffset(scroll), DispatcherPriority.Loaded);
         Save(json);
         ShowUndo();
-        Say(message);
+    }
+
+    /// <summary>Does what Claude asked for. A change is one undo step.</summary>
+    public JsonObject Answer(string call)
+    {
+        Commit();
+        var reply = Mcp.Call(_saved, call);
+        if (reply.Json == null) return reply.Result;
+        // Importing and dragging hold on to blocks that are about to be replaced.
+        if (OwnedWindows.Count > 0 || Drag.Active) return Mcp.Error("The user is in the middle of something in Resume Blocks. Ask them to finish it, then try again.");
+        _undo.Push((_saved, _resume.Id));
+        _redo.Clear();
+        Replace(reply.Json, _resume.Id);
+        Say(reply.Message + ". Ctrl+Z undoes it.");
+        return reply.Result;
     }
 
     void OnClosing(object? s, CancelEventArgs e)
@@ -282,19 +305,7 @@ public partial class MainWindow : Window
     void OnNewResume(object s, RoutedEventArgs e) { AddResume(Resume.Blank("New resume"), "Created a new resume"); OnRename(null, null); }
     void OnDuplicate(object s, RoutedEventArgs e)
     {
-        // Round-trip through JSON for a deep copy, then give everything its own identity.
-        var copyDb = Store.FromJson(Store.ToJson(new Db { Items = _db.Items, Resumes = [_resume] }));
-        var copy = copyDb.Resumes[0];
-        copy.Id = Obs.NewId();
-        copy.Name = _resume.Name + " copy";
-        foreach (var section in copy.Sections)
-        {
-            section.Id = Obs.NewId();
-            foreach (var entry in section.Entries) entry.Id = Obs.NewId();
-        }
-        _db.Resumes.Add(copy);
-        _db.Link();
-        Select(copy);
+        Select(_db.Copy(_resume, _resume.Name + " copy"));
         Changed();
         Say($"Copied {_resume.Name[..^5]}");
         OnRename(null, null);

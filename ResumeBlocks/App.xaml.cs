@@ -12,6 +12,7 @@ public partial class App : Application
     // Switches, mostly for testing:
     //   --data <folder>   use another library folder
     //   --export <file>   write the last open resume as a PDF and quit
+    //   --mcp             let Claude read the library and save resumes, over standard input and output
     //   --theme <light|dark>
     //   --api <address>   send imports to a stand-in server on this computer
     protected override void OnStartup(StartupEventArgs e)
@@ -23,9 +24,12 @@ public partial class App : Application
         if (Arg("--api") is { } api && Uri.TryCreate(api, UriKind.Absolute, out var uri) && uri.IsLoopback) Importer.Base = uri;
         var dir = Arg("--data") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Resume Blocks");
 
-        // Two copies saving to one library would overwrite each other.
-        _single = new Mutex(true, "ResumeBlocks-" + Hash(dir), out bool first);
-        if (!first)
+        var key = "ResumeBlocks-" + Hash(dir);
+        if (e.Args.Contains("--mcp")) { ServeMcp(dir, key); return; }
+
+        // Two copies saving to one library would overwrite each other. A change from Claude holds this only for a moment.
+        _single = new Mutex(false, key);
+        if (!Enter(_single, 1000))
         {
             MessageBox.Show("Resume Blocks is already open.", "Resume Blocks");
             Shutdown();
@@ -44,13 +48,28 @@ public partial class App : Application
                 Shutdown();
                 return;
             }
-            new MainWindow(store).Show();
+            var window = new MainWindow(store);
+            window.Show();
+            _ = Mcp.Listen(key, window.Answer);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             MessageBox.Show($"Your library folder can't be used:\n{dir}\n\n{ex.Message}", "Resume Blocks");
             Shutdown(1);
         }
+    }
+
+    async void ServeMcp(string dir, string key)
+    {
+        try { await Mcp.Serve(dir, key); }
+        catch (IOException) { } // the other side is gone
+        Shutdown();
+    }
+
+    public static bool Enter(Mutex mutex, int milliseconds)
+    {
+        try { return mutex.WaitOne(milliseconds); }
+        catch (AbandonedMutexException) { return true; } // its last owner quit without letting go
     }
 
     static string Hash(string dir) =>

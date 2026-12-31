@@ -22,6 +22,7 @@ public static class Drag
     static Border _line = null!, _ghost = null!;
     static Point _start;
     static object? _payload;
+    public static bool Active => _payload != null;
 
     public static readonly DependencyProperty HandleProperty = DependencyProperty.RegisterAttached(
         "Handle", typeof(bool), typeof(Drag), new PropertyMetadata(false, OnHandle));

@@ -257,6 +257,23 @@ public class Db
             }
         if (Resumes.Count == 0) Resumes.Add(Resume.Blank("My resume"));
     }
+
+    /// <summary>Adds a copy of a resume.</summary>
+    public Resume Copy(Resume resume, string name)
+    {
+        // Round-trip through JSON for a deep copy, then give everything its own identity.
+        var copy = Store.FromJson(Store.ToJson(new Db { Items = Items, Resumes = [resume] })).Resumes[0];
+        copy.Id = Obs.NewId();
+        copy.Name = name;
+        foreach (var section in copy.Sections)
+        {
+            section.Id = Obs.NewId();
+            foreach (var entry in section.Entries) entry.Id = Obs.NewId();
+        }
+        Resumes.Add(copy);
+        Link();
+        return copy;
+    }
 }
 
 public class Prefs
@@ -331,6 +348,14 @@ public class Store(string dir)
             problem = $"Your library file couldn't be read. It was kept as {aside}, next to library.backup.json.";
             return FromJson("{}");
         }
+    }
+
+    /// <summary>The library for a change made while the app is closed. Unlike Load, leaves the backup and a damaged file alone.</summary>
+    public string Read()
+    {
+        Directory.CreateDirectory(dir);
+        if (!File.Exists(DbPath)) Save(ToJson(FromJson("{}")));
+        return ToJson(FromJson(File.ReadAllText(DbPath)));
     }
 
     public void Save(string json) => WriteSafely(DbPath, json);
