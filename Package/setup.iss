@@ -46,3 +46,4 @@ Filename: "{app}\Resume Blocks.exe"; Description: "Open Resume Blocks"; Flags: n
 ; Settings and the OpenRouter key go. The library in Documents stays.
 Type: files; Name: "{userdocs}\Resume Blocks\settings.json"
 Type: files; Name: "{userdocs}\Resume Blocks\openrouter-key.bin"
+Type: dirifempty; Name: "{app}"
